@@ -15,7 +15,6 @@ pdfCropMargins
 
 pyrogram
 tgcrypto
-requests
 googletrans
 tahweel
 internetarchive
@@ -28,6 +27,5 @@ opencv-python-headless
 tgbot-ping
 Flask
 beautifulsoup4
-requests
 Werkzeug==2.3.8
 gunicorn 

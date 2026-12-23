@@ -137,14 +137,13 @@ Premium_Opts = [['رفع لأرشيف', 'ToArch']]
 Compress_Op = [['ضغط', 'Compress']]
 Other_Opts = [['Zip', 'Zip']]
 Other_Options = [['تسمية', 'Renm'], ['تفاصيل', 'Det']] + Other_Opts
-Photo_Audio_Ops = [['منتجة', 'Montaj']]
 T_linebreak = '\n\n ◾ــــــــــــــ◾ \n\n'
 Tr_linebreak = '\n\n 🟡ــــــــــــــــــــــــــــــ🟡 \n\n'
 
 Ex_Opt = [['استخراج', 'Ex']]
 Translate_Opts = [['ترجمة', 'Trans']]
 Cbx_Option = Ex_Opt + Other_Options + Translate_Opts
-Photo_Options = [['دمج', 'IMerge'], ['Ocr', 'Ocr']] + Photo_Audio_Ops + Other_Opts + Translate_Opts
+Photo_Options = [['دمج', 'IMerge'], ['Ocr', 'Ocr']] + Other_Opts + Translate_Opts
 Photo_Multi_Options = ['IMerge', 'PMake']
 Gemini_Model_Op = [['Gemini Ai', 'Gemini']]
 LANGS_Modules = [['Google Translate', 'GTrans']]
@@ -196,7 +195,7 @@ Video_Options = Media_Options + [
     ['إبدال الصوت', 'SubAud'],
 ]
 
-Audio_Options = Media_Options + Compress_Op + Photo_Audio_Ops + [
+Audio_Options = Media_Options + Compress_Op + [
     ['دمج', 'AMerge'],
     ['تخط الصمت', 'Silence'],
     ['تقطيع', 'Frag'],
@@ -277,25 +276,6 @@ def Sub_Aud(Vid, Aud):
         '-shortest', Sub_Vid, '-y',
     ])
     return Sub_Vid
-
-
-def Vid_Mon(img_path, aud_path):
-    """Combine a static image and an audio file into a 1080p MP4 video (from P_MUB)."""
-    vid_path = replace_ext(img_path, '_Montaj.mp4')
-    run_cmd([
-        'ffmpeg', '-r', '1', '-loop', '1', '-y',
-        '-i', img_path, '-i', aud_path,
-        '-c:v', 'libx264', '-tune', 'stillimage',
-        '-c:a', 'aac', '-shortest',
-        '-vf', 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2',
-        '-pix_fmt', 'yuv420p',
-        vid_path,
-    ])
-    try:
-        thumbnail = generate_thumbnail(vid_path)
-    except Exception:
-        thumbnail = None
-    return vid_path, thumbnail
 
 
 def Audio_Compress(file_path, Rate):
@@ -1695,7 +1675,7 @@ def Multi_loop():
                     Details = f"اسم الملف : \n {File_Name} \n حجم الملف : \n {round(int(Size) / (1024 * 1024), 2)} ميغا بايت  "
                     reply_msg.reply(Details, reply_to_message_id=File_Msg.id)
 
-                elif process in ['PMerge', 'IMerge', 'PMake', 'Zip', 'TMerge', 'ToArch', 'VMerge', 'AMerge', 'Montaj', 'SubAud']:
+                elif process in ['PMerge', 'IMerge', 'PMake', 'Zip', 'TMerge', 'ToArch', 'VMerge', 'AMerge', 'SubAud']:
                     Files_Ids = msg_list[1:-3] if process == 'IMerge' else msg_list[1:-2]
                     Process_List, Msg_List = Multi_Op_Dl(bot, dl_path, Files_Ids, user_id)
 
@@ -1738,18 +1718,6 @@ def Multi_loop():
                             Res_File = Pdf_Make(Process_List)
                         elif process == 'Zip':
                             Res_File = Zip_Func(dl_path)
-                        elif process == 'Montaj':
-                            Img, Aud = None, None
-                            for item in Process_List:
-                                if item.lower().endswith(Image_forms):
-                                    Img = item
-                                else:
-                                    Aud = item
-                            if Img and Aud:
-                                Mp3_Path = Mp3_Conv(Aud)
-                                Res_File, _ = Vid_Mon(Img, Mp3_Path)
-                            else:
-                                File_Msg.reply('يجب إرسال صورة وصوتية لإتمام المنتجة 🌿')
                         elif process == 'SubAud':
                             Vid, Aud = None, None
                             for item in Process_List:
@@ -2149,22 +2117,9 @@ def handle_media_message(client, message):
     AUpload_Key = f'ToArch_{User_Id}'
     AMerge_Key = f'AMerge_{User_Id}'
     VMerge_Key = f'VMerge_{User_Id}'
-    Montaj_Key = f'Montaj_{User_Id}'
     SubAud_Key = f'SubAud_{User_Id}'
 
-    # Two-file interactive operations from P_MUB: Montaj (image + audio) & SubAud (video + audio)
-    if Montaj_Key in Merge_Quee:
-        if message.photo or message.audio or message.voice or file_lower.endswith(Image_forms + Audio_Forms):
-            Merge_Quee[Montaj_Key][1].append(str(message.id))
-            Replied_Msg = Get_Msg(bot, User_Id, Merge_Quee[Montaj_Key][0][0])
-            Quee = MUB_Db.Grap_Values("Tasks", "MainQ")
-            replied = Replied_Msg.edit_text(f"تمت الإضافة للصف  \n\n ترتيبك هو {len(Quee) + 1} ☕ ")
-            Msgs_ids = '_'.join(Merge_Quee[Montaj_Key][1])
-            Item = f"Montaj_{Msgs_ids}_{replied.id}_{User_Id}"
-            Merge_Quee.pop(Montaj_Key, None)
-            Item_add(Item)
-            return
-
+    # Two-file interactive operation from P_MUB: SubAud (video + audio)
     if SubAud_Key in Merge_Quee:
         if message.audio or message.voice or file_lower.endswith(Audio_Forms):
             Merge_Quee[SubAud_Key][1].append(str(message.id))
@@ -2255,18 +2210,10 @@ def callback_query(CLIENT, CallbackQuery):
     if Method == 'Yes':
         CallbackQuery.edit_message_text("أهلا بك 🌿 ")
 
-    elif Method in ('Montaj', 'SubAud'):
-        Key = f'{Method}_{User_Id}'
+    elif Method == 'SubAud':
+        Key = f'SubAud_{User_Id}'
         Merge_Quee[Key] = [[], [Callback_List[-1]]]
-        if Method == 'Montaj':
-            if file_msg and (file_msg.photo or get_name(file_msg).lower().endswith(Image_forms)):
-                Word = 'الصوتية'
-            else:
-                Word = 'الصورة'
-            M_Text = f'الآن أرسل {Word} 🌿'
-        else:
-            M_Text = 'الآن أرسل الصوتية 🌿'
-        Replied = CallbackQuery.edit_message_text(M_Text)
+        Replied = CallbackQuery.edit_message_text('الآن أرسل الصوتية 🌿')
         Merge_Quee[Key][0].append(Replied.id)
 
     elif Method in ('PMake', 'PMerge', 'IMerge', 'Zip', 'TMerge', 'ToArch', 'VMerge', 'AMerge'):
